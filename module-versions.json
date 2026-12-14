@@ -1,20 +1,30 @@
 {
-  "last_checked": "2026-03-24T17:14:11.577144+00:00",
+  "last_checked": "2026-12-14T02:08:33.882264+00:00",
   "modules": {
     "github.com/caddy-dns/cloudflare": {
       "repo": "caddy-dns/cloudflare",
       "last_commit_sha": "a8737d095ad5a48ca031cea6ab704057dbc2d250",
-      "last_checked": "2026-03-24T17:14:10.954983+00:00"
+      "last_checked": "2026-12-14T02:08:32.934279+00:00"
     },
     "github.com/WeidiDeng/caddy-cloudflare-ip": {
       "repo": "WeidiDeng/caddy-cloudflare-ip",
       "last_commit_sha": "f53b62aa13cb7ad79c8b47aacc3f2f03989b67e5",
-      "last_checked": "2026-03-24T17:14:11.269019+00:00"
+      "last_checked": "2026-12-14T02:08:33.182320+00:00"
     },
-    "github.com/fvbommel/caddy-combine-ip-ranges": {
-      "repo": "fvbommel/caddy-combine-ip-ranges",
-      "last_commit_sha": "5624d08f5f9e788816bdd877b7c81280c69b434e",
-      "last_checked": "2026-03-24T17:14:11.577115+00:00"
+    "github.com/caddyserver/transform-encoder": {
+      "repo": "caddyserver/transform-encoder",
+      "last_commit_sha": "476033ddbaaff1b65d550121fd6a4b7e9d1993f9",
+      "last_checked": "2026-12-14T02:08:33.429954+00:00"
+    },
+    "github.com/hslatman/caddy-crowdsec-bouncer/http": {
+      "repo": "hslatman/caddy-crowdsec-bouncer",
+      "last_commit_sha": "1b9a1b42e59c64bfc226a60f4ce9309f1e69d34b",
+      "last_checked": "2026-12-14T02:08:33.684722+00:00"
+    },
+    "github.com/hslatman/caddy-crowdsec-bouncer/appsec": {
+      "repo": "hslatman/caddy-crowdsec-bouncer",
+      "last_commit_sha": "1b9a1b42e59c64bfc226a60f4ce9309f1e69d34b",
+      "last_checked": "2026-12-14T02:08:33.882230+00:00"
     }
   }
 }
