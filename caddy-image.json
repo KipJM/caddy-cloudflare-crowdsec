@@ -1,0 +1,8 @@
+{
+  "title": "Caddy Cloudflare Crowdsec",
+  "description": "Caddy with Cloudflare DNS module and Crowdsec",
+  "verify_module": "dns.providers.cloudflare",
+  "alpine_alias": true,
+  "slim": true,
+  "create_release": true
+}

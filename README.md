@@ -1,51 +1,62 @@
 
-# Caddy Cloudflare
+# Caddy Cloudflare & Crowdsec
+
+[![Build](https://github.com/caddybuilds/caddy-cloudflare/actions/workflows/check-caddy-release.yml/badge.svg)](https://github.com/caddybuilds/caddy-cloudflare/actions/workflows/check-caddy-release.yml)
+[![License: MIT](https://img.shields.io/github/license/caddybuilds/caddy-cloudflare)](LICENSE)
+
 > A fully integrated Caddy Docker image featuring Cloudflare DNS-01 ACME validation
 
-Deploy a hassle-free Caddy server with built-in support for Cloudflare DNS-01 ACME challenges. Streamline your SSL certificate management and ensure your server stays secure without manual updates, making it an effortless and reliable solution.
-
+Automated, multi-platform Docker builds of [Caddy](https://caddyserver.com/) with Cloudflare DNS and proxy IP trust modules baked in.
 
 ## Table of Contents
 
 - [Features](#features)
+- [Quick Start](#quick-start)
+- [Included Modules](#included-modules)
 - [Usage](#usage)
-  - [Using the Pre-built Docker Image](#using-the-pre-built-docker-image)
-  - [Building Your Own Docker Image](#building-your-own-docker-image)
-  - [Sample Caddyfile](#sample-caddyfile)
+  - [Docker Pull](#docker-pull)
+  - [Caddyfile Examples](#caddyfile-examples)
+    - [Global DNS Configuration](#global-dns-configuration)
+    - [Per-Site DNS Configuration](#per-site-dns-configuration)
+    - [Cloudflare IP Trust](#cloudflare-ip-trust)
+    - [Cloudflare-Only Access](#cloudflare-only-access)
+    - [Rate Limiting](#rate-limiting)
 - [Configuration](#configuration)
-  - [ACME DNS Challenge Configuration](#acme-dns-challenge-configuration)
   - [Creating a Cloudflare API Token](#creating-a-cloudflare-api-token)
-- [Platform Support](#platform-support)
-  - [Raspberry Pi](#raspberry-pi-support)
+  - [ACME DNS Challenge](#acme-dns-challenge)
 - [Tags](#tags)
+  - [Default or slim?](#default-or-slim)
+  - [Why `alpine` tags point to the same image](#why-alpine-tags-point-to-the-same-image)
+  - [Why did a digest change?](#why-did-a-digest-change)
+- [Platform Support](#platform-support)
+  - [Alpine](#alpine)
+  - [Raspberry Pi](#raspberry-pi)
+- [Troubleshooting](#troubleshooting)
+  - [DNS Resolution Errors](#dns-resolution-errors)
+  - [Verifying Modules](#verifying-modules)
+  - [Official Resources](#official-resources)
+- [How It Works](#how-it-works)
+- [Building Your Own Image](#building-your-own-image)
+  - [Prerequisites](#prerequisites)
+  - [Setup Instructions](#setup-instructions)
 - [Contributing](#contributing)
 - [License](#license)
 
 ## Features
 
-- **Automated Builds**: Automatically checks for new Caddy releases and builds Docker images.
-- **Continuous Integration**: Utilizes GitHub Actions for seamless CI/CD.
-- **Cloudflare DNS Integration**: Integrates Cloudflare DNS for automatic SSL certificate management.
-- **Cloudflare Proxy IP Trust**: Includes the [caddy-cloudflare-ip](https://github.com/WeidiDeng/caddy-cloudflare-ip) module to automatically trust Cloudflare’s proxy IP ranges, ensuring correct client IP addresses are passed through and logged.
-- **Multi-Platform Support**: Builds images for multiple architectures, including `amd64`, `arm64`, `arm/v7` (Raspberry Pi), `ppc64le`, and `s390x` , ensuring compatibility across a wide range of devices and systems.
-- **Alpine-based Image**: Provides a lightweight Alpine-based image for smaller size and faster deployment.
-- **Manual Trigger**: Allows manual triggering of the build process.
-- **Open Source**: Contributions are welcome under the MIT License.
+- **Automated Builds** -- Daily checks for new Caddy releases with automatic image builds.
+- **Module Update Detection** -- Tracks upstream module commits and rebuilds when dependencies change.
+- **Base Image Tracking** -- Rebuilds when the base image is republished with OS or Go toolchain fixes.
+- **Cloudflare DNS-01 Integration** -- Automatic SSL certificate management via DNS challenges.
+- **Cloudflare IP Trust** -- Real client IPs preserved when proxying through Cloudflare.
+- **Multi-Platform** -- Supports `amd64`, `arm64`, `arm/v7` (Raspberry Pi), `ppc64le`, and `s390x`.
+- **Alpine-Based** -- Built on the official Caddy image, which uses Alpine Linux. A `slim` variant drops the stock binary.
+- **Fork-Friendly** -- Image names derived automatically from your GitHub repository.
 
-## Usage
+## Quick Start
 
-### Using the Pre-built Docker Image
+Pull the image and set up a `docker-compose.yml`:
 
-To use the pre-built Docker image, pull it from the GitHub Container Registry:
-
-```sh
-docker pull ghcr.io/caddybuilds/caddy-cloudflare:latest
-docker pull caddybuilds/caddy-cloudflare:latest
-# alpine
-docker pull ghcr.io/caddybuilds/caddy-cloudflare:alpine
-docker pull caddybuilds/caddy-cloudflare:alpine
-```
-You can use the image in your Docker setup. Here is an example `docker-compose.yml` file:
 ```yaml
 services:
   caddy:
@@ -70,74 +81,63 @@ volumes:
     external: true
   caddy_config:
 ```
-Defining the data volume as [external](https://docs.docker.com/compose/compose-file/compose-file-v3/#external) makes sure `docker-compose down` does not delete the volume. You may need to create it manually using `docker volume create caddy_data`.
 
-Replace `your_cloudflare_api_token` with your actual Cloudflare API token.
+> Defining the data volume as [external](https://docs.docker.com/compose/compose-file/compose-file-v3/#external) ensures `docker-compose down` does not delete it. Create it manually with `docker volume create caddy_data`.
 
-## Sample Caddyfile
-Here is a sample Caddyfile configuration to get you started. This configuration sets up the ACME DNS challenge provider to use Cloudflare and serves a simple static site.
+Replace `your_cloudflare_api_token` with your actual token. See [Creating a Cloudflare API Token](#creating-a-cloudflare-api-token) for setup instructions, and [Caddyfile Examples](#caddyfile-examples) for configuration samples.
 
-### Global Configuration (Use DNS Challenge for All Sites)
-In this configuration, the ACME DNS challenge provider is set globally, so it applies to all sites served by Caddy.
+## Included Modules
+
+These modules are compiled into Caddy at build time using [xcaddy](https://github.com/caddyserver/xcaddy). No additional installation is needed.
+
+| Module | Purpose | Repository |
+|--------|---------|------------|
+| `caddy-dns/cloudflare` | DNS-01 ACME challenge provider for Cloudflare | [caddy-dns/cloudflare](https://github.com/caddy-dns/cloudflare) |
+| `caddy-cloudflare-ip` | Automatically trust Cloudflare proxy IP ranges for correct client IPs | [WeidiDeng/caddy-cloudflare-ip](https://github.com/WeidiDeng/caddy-cloudflare-ip) |
+| `caddy-combine-ip-ranges` | Combine IP ranges from multiple sources (e.g. Cloudflare plus your own) for `trusted_proxies` | [fvbommel/caddy-combine-ip-ranges](https://github.com/fvbommel/caddy-combine-ip-ranges) |
+| `caddy-ratelimit` | Rate limit requests per real client IP, even behind Cloudflare's proxy | [mholt/caddy-ratelimit](https://github.com/mholt/caddy-ratelimit) |
+
+## Usage
+
+### Docker Pull
+
+```sh
+docker pull ghcr.io/caddybuilds/caddy-cloudflare:latest
+docker pull caddybuilds/caddy-cloudflare:latest
+```
+
+See [Quick Start](#quick-start) for a full docker-compose setup.
+
+### Caddyfile Examples
+
+#### Global DNS Configuration
+
+Set the ACME DNS challenge provider globally so it applies to all sites:
 
 ```
-# To use your own domain name (with automatic HTTPS), first make
-# sure your domain's A/AAAA DNS records are properly pointed to
-# this machine's public IP, then replace "example.com" below with your
-# domain name.
-
 {
-  # Set the ACME DNS challenge provider to use Cloudflare for all sites
   acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 }
 
 example.com {
-
-    # Set this path to your site's directory.
     root * /usr/share/caddy
-
-    # Enable the static file server.
     file_server
-
-    # Another common task is to set up a reverse proxy:
-    # reverse_proxy localhost:8080
-
-    # Or serve a PHP site through php-fpm:
-    # php_fastcgi localhost:9000
-
     encode gzip
-
-    tls {
-      # No need to specify dns here, it's already set globally
-    }
 }
 
 another-example.com {
-    root * /usr/share/caddy
-    file_server
-    encode gzip
-
-    tls {
-        # No need to specify dns here, it's already set globally
-    }
+    reverse_proxy localhost:8080
 }
 ```
-### Per-site Configuration
+
+#### Per-Site DNS Configuration
+
+Configure DNS challenge individually per site:
+
 ```
 example.com {
-  
-    # Set this path to your site's directory.
     root * /usr/share/caddy
-
-    # Enable the static file server.
     file_server
-
-    # Another common task is to set up a reverse proxy:
-    # reverse_proxy localhost:8080
-
-    # Or serve a PHP site through php-fpm:
-    # php_fastcgi localhost:9000
-
     encode gzip
 
     tls {
@@ -146,9 +146,7 @@ example.com {
 }
 
 another-example.com {
-    root * /usr/share/caddy
-    file_server
-    encode gzip
+    reverse_proxy localhost:8080
 
     tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
@@ -156,17 +154,18 @@ another-example.com {
 }
 ```
 
-### Sample Caddyfile with Cloudflare IP Trust
+#### Cloudflare IP Trust
+
+Trust Cloudflare's proxy IPs to preserve real client IPs in logs and headers:
 
 ```
 {
   acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 
   servers {
-		trusted_proxies cloudflare
-		client_ip_headers Cf-Connecting-Ip
-	}
-
+    trusted_proxies cloudflare
+    client_ip_headers Cf-Connecting-Ip
+  }
 }
 
 example.com {
@@ -176,239 +175,255 @@ example.com {
 }
 ```
 
-With this setup:  
-- Requests proxied through Cloudflare will correctly populate `X-Forwarded-For` headers.  
-- Access logs will show the **real client IP** instead of Cloudflare’s edge server IPs.  
+With this setup:
+- Requests proxied through Cloudflare will correctly populate `X-Forwarded-For` headers.
+- Access logs will show the **real client IP** instead of Cloudflare's edge server IPs.
 
+#### Cloudflare-Only Access
+
+Reject requests that reach your origin directly instead of through Cloudflare's proxy:
+
+```
+{
+  acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+
+  servers {
+    trusted_proxies cloudflare
+    client_ip_headers Cf-Connecting-Ip
+  }
+}
+
+example.com {
+    @notCloudflare vars {vars.client_ip} {remote_host}
+    abort @notCloudflare
+
+    reverse_proxy localhost:8080
+}
+```
+
+With this setup:
+- Caddy only reads `Cf-Connecting-Ip` when the connecting IP is in Cloudflare's published ranges, which `caddy-cloudflare-ip` keeps up to date. For any other connection the client IP equals the connecting IP, so the matcher catches it. No hardcoded IP list is needed ([approach suggested on the Caddy forum](https://caddy.community/t/why-remote-ip-can-not-parse-cloudflare-or-cloudfront-ip-which-from-a-plugin/33351)).
+- Direct requests have their connection closed. Use `respond @notCloudflare 403` instead of `abort` if you prefer an explicit error.
+- Certificate issuance is unaffected, since the DNS-01 challenge does not use inbound HTTP.
+- Not for [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) setups: tunneled traffic arrives from your local `cloudflared`, not Cloudflare's IPs, so every request would be rejected.
+
+Requires an image from `v2.11.0` or later (see [Tags](#tags)). Add the matcher to each site block you want to protect. This checks the source IP only; for stronger guarantees, also restrict ports 80/443 to Cloudflare at your firewall, or use [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/).
+
+#### Rate Limiting
+
+Limit how many requests each visitor can make, keyed on their real IP rather than Cloudflare's:
+
+```
+{
+  acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+  order rate_limit before basic_auth
+
+  servers {
+    trusted_proxies cloudflare
+    client_ip_headers Cf-Connecting-Ip
+  }
+}
+
+example.com {
+    rate_limit {
+        zone per_client {
+            key    {client_ip}
+            events 100
+            window 1m
+        }
+    }
+
+    reverse_proxy localhost:8080
+}
+```
+
+With this setup:
+- Each client gets 100 requests per minute; further requests receive `429 Too Many Requests` with a `Retry-After` header.
+- `{client_ip}` resolves to the visitor's IP via `trusted_proxies cloudflare`. Without it, every visitor behind the same Cloudflare edge would share one limit.
+- `order rate_limit before basic_auth` is required because `rate_limit` is not a standard Caddy directive.
+
+Older images do not include this module and will fail with `rate_limit is not a registered directive`; check yours with the command in [Verifying Modules](#verifying-modules). See the [module documentation](https://github.com/mholt/caddy-ratelimit) for multiple zones, request matchers, and distributed limits.
 
 ## Configuration
+
 ### Creating a Cloudflare API Token
 
-To use the Cloudflare DNS challenge provider, you'll need to create an API token in your Cloudflare account. Follow these steps to create a token with the necessary permissions:
+To use the Cloudflare DNS challenge provider, create an API token with the necessary permissions:
 
-1. **Log in to Cloudflare**:
-   - Go to the Cloudflare dashboard at [dash.cloudflare.com](https://dash.cloudflare.com) and log in with your account credentials.
+1. **Log in to Cloudflare** at [dash.cloudflare.com](https://dash.cloudflare.com).
 
 2. **Navigate to API Tokens**:
-   - Click on your profile icon in the top right corner of the dashboard.
-   - Select "My Profile" from the dropdown menu.
-   - In the left sidebar, click on "API Tokens".
+   - Click your profile icon > "My Profile" > "API Tokens" in the sidebar.
 
 3. **Create a Custom Token**:
-   - Click the "Create Token" button.
-   - Under the "Custom Token" section, click "Get started".
+   - Click "Create Token", then under "Custom Token" click "Get started".
 
 4. **Configure Token Permissions**:
-   - Give your token a name, such as "Caddy DNS-01 Challenge".
-   - Set the permissions as follows:
-     - **Zone - Zone - Read**: Allows the token to Read DNS Zones
-     - **Zone - DNS - Edit**: Allows the token to edit DNS records, which is required for the DNS-01 challenge.
+   - Name: `Caddy DNS-01 Challenge` (or similar)
+   - Permissions:
+     - **Zone - Zone - Read**: Allows reading DNS zones.
+     - **Zone - DNS - Edit**: Allows editing DNS records (required for DNS-01 challenge).
 
-5. **Specify Account and Zone Resources**:
-   - Under "Zone Resources", set the following:
-     - **Include - All Zones**: If you want the token to work with all your zones.
-     - **Include - Specific Zone**: Select the specific zone(s) you want the token to have access to.
+5. **Specify Zone Resources**:
+   - **Include - All Zones**: For access to all your zones, or
+   - **Include - Specific Zone**: Select only the zone(s) you need.
 
 6. **Create and Store the Token**:
-   - Click the "Continue to summary" button.
-   - Review your token settings and click "Create Token".
-   - Copy the generated token and store it in a secure place. You will need this token to set up the environment variable in your Caddy configuration.
+   - Review your settings, click "Create Token", and copy the generated token to a secure location.
 
 7. **Set the Environment Variable**:
-   - In your deployment environment, set the environment variable `CLOUDFLARE_API_TOKEN` to the value of the token you just created.
+   - Add `CLOUDFLARE_API_TOKEN` to your deployment environment. See [Quick Start](#quick-start) for the docker-compose example.
 
-For example, in a Docker environment, you can set this environment variable in your `docker-compose.yml` file:
+### ACME DNS Challenge
 
-```yaml
-services:
-  caddy:
-    image: ghcr.io/caddybuilds/caddy-cloudflare:latest
-    restart: unless-stopped
-    cap_add:
-      - NET_ADMIN
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - $PWD/Caddyfile:/etc/caddy/Caddyfile
-      - $PWD/site:/srv
-      - caddy_data:/data
-      - caddy_config:/config
-    environment:
-      - CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
-
-volumes:
-  caddy_data:
-    external: true
-  caddy_config:
-```
-Defining the data volume as [external](https://docs.docker.com/compose/compose-file/compose-file-v3/#external) makes sure `docker-compose down` does not delete the volume. You may need to create it manually using `docker volume create caddy_data`.
-
-Replace `your_cloudflare_api_token` with the actual token you generated.
-
-By following these steps, you'll have a Cloudflare API token configured with the necessary permissions to allow Caddy to manage DNS records for the DNS-01 ACME challenge.
-
-### ACME DNS Challenge Configuration
 To configure the [ACME DNS challenge](https://caddyserver.com/docs/automatic-https#dns-challenge) provider for all ACME transactions, add the following to your Caddyfile:
+
 ```
 {
    acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 }
 ```
-This configuration sets up the provider to use the Cloudflare DNS module with the API token provided as an environment variable. It ensures that your Caddy server can automatically issue and renew SSL certificates using DNS-01 challenges via Cloudflare.
 
-This setup is the same as specifying the provider in the [tls directive's ACME issuer](https://caddyserver.com/docs/caddyfile/directives/tls#acme) configuration.
-
-[Sample Caddyfile](#sample-caddyfile)
-
-#### Troubleshooting
-
-You may encounter `solving challenges: presenting for challenge: adding temporary record for zone xyz.: got error status: HTTP 403.` 
-In such cases, try setting custom DNS resolvers like below to bypass resolver issues:
-```
-tls {
-  dns cloudflare {env.CF_API_TOKEN}
-  resolvers 1.1.1.1
-}
-```
-
-[Official troubleshooting guide](https://github.com/caddy-dns/cloudflare?tab=readme-ov-file#troubleshooting)
+This is equivalent to specifying the provider in the [tls directive's ACME issuer](https://caddyserver.com/docs/caddyfile/directives/tls#acme) configuration. See [Caddyfile Examples](#caddyfile-examples) for full samples.
 
 ## Tags
 
-The [caddy-cloudflare](https://github.com/caddybuilds/caddy-cloudflare/pkgs/container/caddy-cloudflare) image on GitHub Container Registry and Docker Hub provides the following tags:
+The image is available on [GitHub Container Registry](https://github.com/caddybuilds/caddy-cloudflare/pkgs/container/caddy-cloudflare) and Docker Hub. There are two images, default and slim, each under a few tags:
 
-- **`latest`**: 
-  - Always points to the most recent stable release of Caddy with the Cloudflare DNS module.
-  - Automatically updated to ensure you have the latest features and improvements.
+| Tags | Image |
+|------|-------|
+| `latest`, `<version>`, `<major>.<minor>`, `<major>` | Default |
+| `alpine`, `<version>-alpine`, `<major>.<minor>-alpine`, `<major>-alpine` | Default (same image, see below) |
+| `slim`, `<version>-slim`, `<major>.<minor>-slim`, `<major>-slim` | Slim |
 
-- **`<version>`**:
-  - Specific version tags for precise version control and consistency in deployments.
-  - Examples include:
-    - **`2.7.6`**: Full version tag for Caddy version 2.7.6, ensuring you are using this exact release. 
-    
-         (eg: ```docker pull ghcr.io/caddybuilds/caddy-cloudflare:2.8.0``` )
-    - **`2.7`**: Minor version tag for the latest patch release within the 2.7 series, allowing for minor updates without breaking changes.
-    - **`2`**: Major version tag for the latest release within the 2.x series, providing updates within the major version while maintaining compatibility.
+`<version>` pins a release (e.g. `2.11.7`), `<major>.<minor>` follows the latest patch (e.g. `2.11`) and `<major>` the latest release (e.g. `2`). Slim tags exist from `2.11.7` onward.
 
-  > **Note:** Starting from version `v2.11.0`, the image also includes the `caddy-cloudflare-ip` module by default.  
+### Default or slim?
 
-- `alpine`: Always points to the latest stable release of the Alpine-based image.
-  - `<version>-alpine`: Specific version tags for the Alpine-based image (e.g., `2.7.6-alpine`).
+Both run the same Caddy binary with the same modules. They differ only in the image underneath.
+
+| | Default | Slim |
+|---|---|---|
+| Built on | The official [Caddy image](https://hub.docker.com/_/caddy) | [caddy-base](https://github.com/CaddyBuilds/caddy-base#the-caddy-base-image): the official image without its Caddy binary |
+| Download size (amd64) | about 43 MB | about 24 MB |
+| Caddy binaries inside | Two: the stock one stays in a lower layer, ours replaces it on top | One: ours |
+| Rebuilt for base fixes when | The official Caddy image is republished | Alpine is republished (caddy-base rebuilds, then slim follows) |
+
+Everything else is the same: Alpine, packages, default Caddyfile, `/data` and `/config`, ports, command, platforms, and permission to bind ports 80 and 443 as a non-root user.
+
+Use **slim** for a smaller image. Use **default** if you want to stay on the Docker Official Image exactly as Caddy ships it.
+
+### Why `alpine` tags point to the same image
+
+This follows the official Caddy image. On Linux, `caddy:latest`, `caddy:2.11.7` and `caddy:2.11.7-alpine` are all the same Alpine image. The plain tags also include Windows builds, which is the only reason both exist. We only build Linux images, so the `-alpine` tags are aliases: a setup that uses `caddy:2.11.7-alpine` can switch to `caddy-cloudflare:2.11.7-alpine` without changing anything else.
+
+> **Note:** Starting from `v2.11.0`, the image includes the `caddy-cloudflare-ip` and `caddy-combine-ip-ranges` modules by default.
+
+### Why did a digest change?
+
+Images are rebuilt without a new Caddy version when a module gets new commits or a base image is republished with OS or Go fixes (the official Caddy image for the default tags, the caddy-base image for `slim`). Each rebuild is logged under **Rebuilds** in that version's [GitHub Release](https://github.com/caddybuilds/caddy-cloudflare/releases), and the reason is stored in the image labels:
+
+```sh
+docker inspect --format '{{ index .Config.Labels "caddy-build.reason" }}: {{ index .Config.Labels "caddy-build.details" }}' ghcr.io/caddybuilds/caddy-cloudflare:latest
+```
 
 ## Platform Support
 
-The `caddybuilds/caddy-cloudflare` image is built to support multiple platforms, ensuring compatibility across a wide range of devices and systems. The supported platforms include:
+The image is built for the following platforms:
 
-- **linux/amd64**: Standard x86_64 architecture, commonly used in desktop and server environments.
-- **linux/arm64**: ARM 64-bit architecture, used in many modern servers and high-end ARM devices.
-- **linux/arm/v7**: ARM 32-bit architecture, widely used in devices like Raspberry Pi.
-- **linux/ppc64le**: 64-bit PowerPC Little Endian architecture.
-- **linux/s390x**: 64-bit IBM System z architecture.
+- **linux/amd64** -- Standard x86_64 (desktops, servers)
+- **linux/arm64** -- ARM 64-bit (modern ARM servers, Apple Silicon via emulation)
+- **linux/arm/v7** -- ARM 32-bit (Raspberry Pi 3+)
+- **linux/ppc64le** -- 64-bit PowerPC Little Endian
+- **linux/s390x** -- 64-bit IBM System z
 
-### Alpine Support
+### Alpine
 
-The Alpine-based image provides a lightweight alternative, based on the popular Alpine Linux project. Alpine Linux is much smaller than most distribution base images (~5MB), leading to much slimmer images in general.
+Both images are built on [Alpine Linux](https://alpinelinux.org/): the default through the official Caddy image, slim through caddy-base. Alpine uses musl libc instead of glibc, which may cause compatibility issues with some software. Additional tools (git, bash, etc.) are not included by default.
 
-#### Benefits of Alpine-based Image
+### Raspberry Pi
 
-- **Smaller Size**: The image size is significantly reduced, which can be beneficial for faster downloads and reduced storage usage.
-- **Minimal Base**: Alpine Linux uses musl libc instead of glibc, making it lightweight. However, this may lead to compatibility issues with software that requires glibc.
-- **Customization**: To keep the image minimal, additional tools (such as git or bash) are not included by default. You can customize the image by adding the necessary packages in your Dockerfile.
+The `linux/arm/v7` build supports Raspberry Pi 3 and later. No special configuration is needed beyond having Docker installed on a compatible OS (such as Raspberry Pi OS).
 
-To use the Alpine-based image, pull it from the GitHub Container Registry or Docker Hub:
+## Troubleshooting
 
-```sh
-docker pull ghcr.io/caddybuilds/caddy-cloudflare:alpine
-docker pull caddybuilds/caddy-cloudflare:alpine
+### DNS Resolution Errors
+
+If you encounter `solving challenges: presenting for challenge: adding temporary record for zone xyz.: got error status: HTTP 403`, try setting custom DNS resolvers:
+
+```
+tls {
+    dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+    resolvers 1.1.1.1
+}
 ```
 
-### Raspberry Pi Support
+### Verifying Modules
 
-This Docker image is optimized for Raspberry Pi, allowing you to deploy Caddy with Cloudflare DNS integration on these popular single-board computers. Whether you are using a Raspberry Pi 3 or the latest Raspberry Pi 4, this image provides the necessary support for seamless operation.
-
-To use the image on a Raspberry Pi, ensure you are running a compatible operating system (such as Raspberry Pi OS) and have Docker installed. You can then pull the image and run it as you would on any other system:
+To confirm the bundled modules are loaded:
 
 ```sh
-docker pull ghcr.io/caddybuilds/caddy-cloudflare:latest
+docker run --rm ghcr.io/caddybuilds/caddy-cloudflare:latest caddy list-modules | grep -E "cloudflare|combine|rate_limit"
 ```
-# Building Your Own Docker Image
-If you prefer to build your own Docker image, follow these steps:
 
-## Prerequisites
+### Official Resources
+
+- [caddy-dns/cloudflare troubleshooting guide](https://github.com/caddy-dns/cloudflare?tab=readme-ov-file#troubleshooting)
+- [Caddy ACME DNS challenge docs](https://caddyserver.com/docs/automatic-https#dns-challenge)
+
+## How It Works
+
+The build pipeline is fully automated via GitHub Actions and shared with the other CaddyBuilds images through [caddy-base](https://github.com/CaddyBuilds/caddy-base). This repo holds only what is specific to this image: the `Dockerfile` (module list), `caddy-image.json` (title, description, verified module) and three thin workflows that call the shared ones.
+
+1. **Daily release check** -- A scheduled workflow queries the GitHub API for new [Caddy releases](https://github.com/caddyserver/caddy/releases) and verifies the official Docker image is available with all required platforms before triggering a build.
+
+2. **Module update detection** -- The pipeline reads the module list from the `Dockerfile` and tracks each module's latest commit SHA in `module-versions.json`. If any module has new commits, a rebuild is triggered even without a new Caddy release.
+
+3. **Base image tracking** -- Docker Official Images republish existing Caddy versions for base OS and Go toolchain fixes, and caddy-base is rebuilt when Alpine is republished. The check compares each base image with when ours was built, and rebuilds if the base is newer.
+
+4. **Multi-platform build** -- The shared workflow builds the default and slim images for all supported architectures. Images are pushed to GitHub Container Registry (primary) and optionally Docker Hub.
+
+5. **Fork-friendly** -- Image names are derived from the `GITHUB_REPOSITORY` environment variable, so forks produce correctly named images without any configuration changes.
+
+6. **Failure notifications** -- If a build fails, a GitHub issue is automatically created for visibility.
+
+7. **Vulnerability scans** -- [Trivy](https://trivy.dev) scans the published `latest` and `slim` images daily and after every build. Results go to the repo's code scanning alerts and, readable by anyone, to the summary of each [Scan Images run](https://github.com/caddybuilds/caddy-cloudflare/actions/workflows/scan-images.yml). Fixes arrive through rebuilds, not dependency pins, so a finding stays open until Caddy, a module or the base image ships the fix.
+
+## Building Your Own Image
+
+### Prerequisites
 
 - GitHub account
-- DockerHub account (if you wish to push the image to DockerHub as well)
+- Docker Hub account (optional, for pushing to Docker Hub)
 - GitHub Secrets configured:
   - `GITHUB_TOKEN` (automatically available in GitHub Actions)
-  - `DOCKERHUB_USERNAME` (optional, if you want to push to DockerHub)
-  - `DOCKERHUB_TOKEN` (optional, if you want to push to DockerHub)
-  - `DOCKERHUB_REPOSITORY_NAME` (optional, can be set as a repository secret or variable to customize the target DockerHub repository)
+  - `DOCKERHUB_USERNAME` (optional)
+  - `DOCKERHUB_TOKEN` (optional)
+  - `DOCKERHUB_REPOSITORY_NAME` (optional, to customize the Docker Hub repository name)
 
-
-## Setup Instructions
+### Setup Instructions
 
 1. **[Fork this repository](https://github.com/caddybuilds/caddy-cloudflare/fork)** to your GitHub account.
 
-2. **Set up GitHub Secrets**:
-   - Go to your repository on GitHub.
+2. **Set up GitHub Secrets** (optional, for Docker Hub):
    - Navigate to `Settings` > `Secrets and variables` > `Actions`.
-   - Add the following secrets:
-     - `GITHUB_TOKEN`: This is automatically available in GitHub Actions.
-     - `DOCKERHUB_USERNAME`: Your DockerHub username (optional).
-     - `DOCKERHUB_TOKEN`: Your DockerHub access token (optional).
-     - `DOCKERHUB_REPOSITORY_NAME` (optional, can be set as a repository secret or variable to customize the target DockerHub repository)
+   - Add `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and optionally `DOCKERHUB_REPOSITORY_NAME`.
 
-3. **Manually trigger the workflow** (optional):
-   - Go to the `Actions` tab in your GitHub repository.
-   - Select the `Build and Push Docker Image` workflow.
-   - Click the `Run workflow` button to trigger the build process manually.
+3. **Enable GitHub Actions**:
+   - Go to the `Actions` tab. If prompted, click "I understand my workflows, go ahead and enable them".
 
-4. **Enable the workflow**:
-    - Make sure GitHub Actions is enabled for your repository. Go to the `Actions` tab and, if prompted, click "I understand my workflows, go ahead and enable them" to activate Actions for your fork.
+4. **Customize the modules** (optional):
+   - Add or change `--with` lines in the `Dockerfile`; the daily check follows the list from there. Adjust the title and description in `caddy-image.json` if you like.
 
-5. **Monitor the workflow**:
-   - You can monitor the progress and logs of the workflow in the `Actions` tab of your GitHub repository.
+5. **Trigger a build** (optional):
+   - In the `Actions` tab, select `Build and Push Docker Image` and click `Run workflow`. The optional note is recorded in the release notes.
 
-6. **Docker image**:
-   - Once the workflow completes successfully, the Docker image will be available in the GitHub Container Registry under your repository.
-   - You can pull the image using:
-     ```sh
-     docker pull ghcr.io/YOUR_GITHUB_USERNAME/YOUR_GITHUB_REPOSITORY_NAME:latest
-     ```
+6. **Pull your image**:
+   ```sh
+   docker pull ghcr.io/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY_NAME:latest
+   ```
 
-## Usage
-
-You can use the built Docker image in your projects. Here is an example of how to use it in a `docker-compose.yml` file:
-
-```yaml
-services:
-  caddy:
-    image: ghcr.io/YOUR_GITHUB_USERNAME/YOUR_GITHUB_REPOSITORY_NAME:latest
-    restart: unless-stopped
-    cap_add:
-      - NET_ADMIN
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - $PWD/Caddyfile:/etc/caddy/Caddyfile
-      - $PWD/site:/srv
-      - caddy_data:/data
-      - caddy_config:/config
-    environment:
-      - CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
-
-volumes:
-  caddy_data:
-    external: true
-  caddy_config:
-```
-Defining the data volume as [external](https://docs.docker.com/compose/compose-file/compose-file-v3/#external) makes sure `docker-compose down` does not delete the volume. You may need to create it manually using `docker volume create caddy_data`.
-
-Replace `YOUR_GITHUB_USERNAME` with your GitHub username and `your_cloudflare_api_token` with your actual Cloudflare API token.
+Use the image in your docker-compose setup as shown in the [Quick Start](#quick-start), replacing the image name with your own.
 
 ## Contributing
 
